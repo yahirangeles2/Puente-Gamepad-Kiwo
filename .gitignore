@@ -1,0 +1,5 @@
+build/
+debug.keystore
+*.apk
+.deploy_key
+.deploy_key.pub
