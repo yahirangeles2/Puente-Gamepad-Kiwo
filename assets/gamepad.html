@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Gamepad Kiwo</title>
+<style>
+  :root{--s:1}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
+  html,body{margin:0;padding:0;height:100vh;height:100svh;height:100dvh;overflow:hidden;background:#070812;color:#fff;
+    font-family:-apple-system,system-ui,sans-serif}
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  #pad{position:relative;width:100%;height:100%;overflow:hidden}
+  /* Escenario del control: deja margen para poder moverlo sin que se corte */
+  #stage{position:absolute;left:3.5%;top:3.5%;width:93%;height:93%;container-type:size}
+  /* Silueta unica de control: cuerpo continuo con agarres integrados */
+  .bodySvg{position:absolute;inset:0;width:100%;height:100%;z-index:0;filter:drop-shadow(0 14px 24px rgba(0,0,0,.65))}
+  .btn{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;text-align:center;
+    font-weight:800;color:#f2f4f8;background:linear-gradient(180deg,#3a404c,#1d2028);
+    border:1px solid rgba(255,255,255,.30);box-shadow:0 4px 9px rgba(0,0,0,.6),inset 0 1px 1px rgba(255,255,255,.28);
+    transform:scale(var(--s))}
+  .btn.on{filter:brightness(1.9);transform:scale(calc(var(--s)*.93))}
+  /* Gatillos y hombros sobre el borde superior, anchos para los dedos indices */
+  .trig{width:12.5%;height:11.6%;border-radius:2.2cqh 2.2cqh 1.2cqh 1.2cqh;font-size:min(5.6cqh,3.2cqw);letter-spacing:.05em}
+  #btn-lt{left:1.6%;top:1.2%;background:linear-gradient(180deg,#454c59,#242832)}
+  #btn-lb{left:16.8%;top:1.2%}
+  #btn-rb{right:16.8%;top:1.2%}
+  #btn-rt{right:1.6%;top:1.2%;background:linear-gradient(180deg,#454c59,#242832)}
+  /* Sticks grandes, desfasados, pegados a los pulgares */
+  .stick{position:absolute;z-index:3;width:15%;aspect-ratio:1;border-radius:50%;transform:scale(var(--s));
+    background:radial-gradient(circle at 50% 40%,#313743 0 55%,#171a21 74%,#0b0d12 100%);
+    border:2px solid rgba(255,255,255,.28);box-shadow:inset 0 8px 16px rgba(0,0,0,.75),0 3px 7px rgba(0,0,0,.5)}
+  .nub{position:absolute;left:50%;top:50%;width:58%;aspect-ratio:1;border-radius:50%;pointer-events:none;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle at 50% 42%,#596273 0 48%,#303642 68%,#1a1e27 100%);
+    border:3px dashed rgba(255,255,255,.45);
+    box-shadow:0 6px 12px rgba(0,0,0,.7),inset 0 2px 3px rgba(255,255,255,.35),inset 0 -7px 12px rgba(0,0,0,.6)}
+  #stickLeft{left:3.5%;top:16%;width:17.5%}
+  /* Cruceta en cruz, sin OK en el centro, abajo a la izquierda del centro */
+  .dpad{position:absolute;z-index:3;left:24%;top:50%;width:17%;aspect-ratio:1;display:grid;
+    grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);transform:scale(var(--s));
+    filter:drop-shadow(0 4px 7px rgba(0,0,0,.6))}
+  .dpad .btn{position:relative;width:100%;height:100%;border-radius:16%;font-size:min(6.4cqh,3.8cqw);
+    background:linear-gradient(180deg,#3d434f,#20242e);transform:none}
+  .dpad .btn.on{transform:scale(.93)}
+  .dpad .crossCenter{background:linear-gradient(180deg,#343a46,#22262f);border:1px solid rgba(255,255,255,.18);border-radius:12%}
+  /* A/B/X/Y en rombo grande arriba a la derecha, colores Xbox */
+  .abxy{position:absolute;z-index:3;right:3%;top:17.5%;width:18%;aspect-ratio:1;display:grid;
+    grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);transform:scale(var(--s))}
+  .abxy .btn{position:relative;width:94%;height:94%;margin:3%;border-radius:50%;transform:none;
+    font-size:min(8cqh,4.8cqw);background:radial-gradient(circle at 50% 32%,#3a404c,#14161c 80%)}
+  .abxy .btn.on{transform:scale(.92)}
+  .abxy .y{color:#ffd83d;border:2px solid rgba(255,216,61,.85)}
+  .abxy .x{color:#55aaff;border:2px solid rgba(85,170,255,.85)}
+  .abxy .b{color:#ff6259;border:2px solid rgba(255,98,89,.85)}
+  .abxy .a{color:#4be38a;border:2px solid rgba(75,227,138,.9)}
+  /* Centro arriba: Select / Home / Start chicos y fuera de los pulgares */
+  .centerBtns{position:absolute;z-index:3;left:50%;top:19%;transform:translateX(-50%);
+    display:flex;gap:1.6cqw;align-items:center}
+  .centerBtns .btn{position:relative;width:6.2cqw;height:10.5cqh;border-radius:999px;font-size:min(4cqh,2.3cqw);padding:0 2px}
+  .centerBtns .homeBtn{width:11.6cqh;height:11.6cqh;border-radius:50%;font-size:min(3.8cqh,2.2cqw);
+    color:#c9ffe0;border:2px solid rgba(75,227,138,.8);box-shadow:0 0 14px rgba(75,227,138,.45),0 4px 9px rgba(0,0,0,.6)}
+  .subBtns{position:absolute;z-index:3;left:50%;top:34.5%;transform:translateX(-50%);display:flex;gap:1.6cqw}
+  .subBtns .btn{position:relative;width:6.2cqw;height:9cqh;border-radius:999px;font-size:min(3.8cqh,2.2cqw)}
+  /* Barra minima flotante: estado + ajustes + pantalla completa */
+  #bar{position:absolute;z-index:20;top:1%;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;
+    max-width:44%;background:rgba(10,10,24,.72);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:3px 6px 3px 12px}
+  #status{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;opacity:.95}
+  .iconBtn{flex:0 0 auto;width:38px;height:32px;border-radius:999px;border:1px solid rgba(255,255,255,.3);
+    background:#2a2160;color:#fff;font-size:16px;font-family:inherit}
+  #hint{display:none}
+  /* Panel de ajustes: tamano y posicion */
+  #settings{position:absolute;z-index:30;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,4,14,.55)}
+  #settings.open{display:flex}
+  .card{width:min(92vw,430px);max-height:94dvh;overflow:auto;background:#17142e;border:1px solid #4c3fa3;border-radius:20px;
+    padding:16px 18px;box-shadow:0 18px 44px rgba(0,0,0,.7)}
+  .card h2{margin:0 0 4px;font-size:20px}
+  .card label{display:block;margin:14px 0 6px;font-size:16px;font-weight:700}
+  .row{display:flex;align-items:center;gap:10px}
+  .bigBtn{flex:0 0 54px;height:54px;border-radius:14px;border:1px solid rgba(255,255,255,.35);
+    background:#2a2160;color:#fff;font-size:26px;font-weight:800;font-family:inherit}
+  .card input[type=range]{flex:1;height:40px;accent-color:#7b61ff}
+  .val{flex:0 0 58px;text-align:center;font-size:17px;font-weight:800}
+  .arrows{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,54px);gap:8px;justify-content:center;margin:8px 0 2px}
+  .arrows .bigBtn{flex:none;width:64px;height:54px}
+  .card .wide{width:100%;height:52px;margin-top:14px;border-radius:14px;border:1px solid rgba(255,255,255,.35);
+    background:#241d52;color:#fff;font-size:17px;font-weight:800;font-family:inherit}
+  .card .close{background:#3d2f8f}
+  /* Vertical: mismo control completo y grande en una pantalla, sin columna larga */
+  @media (orientation:portrait){
+    #bar{max-width:62%}
+    .trig{width:16.5%;height:6.5%;font-size:min(3.4cqh,4.8cqw)}
+    #btn-lt{left:2%} #btn-lb{left:22%} #btn-rb{right:22%} #btn-rt{right:2%}
+    .stick{width:36%}
+    #stickLeft{left:4%;top:11%}
+    .abxy{right:5%;top:10%;width:40%}
+    .abxy .btn{font-size:min(5cqh,8cqw)}
+    .dpad{left:5%;top:41%;width:38%}
+    .dpad .btn{font-size:min(4.2cqh,7cqw)}
+    .centerBtns{top:66%}
+    .centerBtns .btn{width:20cqw;height:6.5cqh;font-size:min(3.2cqh,4.4cqw)}
+    .centerBtns .homeBtn{width:15cqw;height:15cqw;font-size:min(3cqh,4.2cqw)}
+    .subBtns{top:76%}
+    .subBtns .btn{width:20cqw;height:6cqh;font-size:min(3.2cqh,4.4cqw)}
+    #hint{display:block;position:absolute;z-index:2;left:0;right:0;top:86%;text-align:center;
+      font-size:13px;opacity:.7;pointer-events:none}
+  }
+</style>
+</head>
+<body>
+<div id="pad">
+  <div id="stage">
+    <svg class="bodySvg" viewBox="0 0 1000 480" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3b414d"/><stop offset=".42" stop-color="#252a33"/>
+          <stop offset="1" stop-color="#14171e"/>
+        </linearGradient>
+        <radialGradient id="sheen" cx=".5" cy="0" r=".9">
+          <stop offset="0" stop-color="#ffffff" stop-opacity=".20"/>
+          <stop offset=".55" stop-color="#ffffff" stop-opacity=".04"/>
+          <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <path d="M130,28 C280,4 720,4 870,28 C945,42 982,105 974,188 C966,268 936,382 884,432
+               C842,472 772,462 732,398 C700,346 652,356 500,356 C348,356 300,346 268,398
+               C228,462 158,472 116,432 C64,382 34,268 26,188 C18,105 55,42 130,28 Z"
+            fill="url(#bodyGrad)" stroke="rgba(255,255,255,.30)" stroke-width="3"/>
+      <path d="M130,28 C280,4 720,4 870,28 C945,42 982,105 974,188 C966,268 936,382 884,432
+               C842,472 772,462 732,398 C700,346 652,356 500,356 C348,356 300,346 268,398
+               C228,462 158,472 116,432 C64,382 34,268 26,188 C18,105 55,42 130,28 Z"
+            fill="url(#sheen)"/>
+      <path d="M70,150 C60,250 92,360 140,420" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="5" stroke-linecap="round"/>
+      <path d="M930,150 C940,250 908,360 860,420" fill="none" stroke="rgba(255,255,255,.13)" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+
+    <div class="btn trig" id="btn-lt" data-key="lt">LT</div>
+    <div class="btn trig" id="btn-lb" data-key="lb">LB</div>
+    <div class="btn trig" id="btn-rb" data-key="rb">RB</div>
+    <div class="btn trig" id="btn-rt" data-key="rt">RT</div>
+
+    <div class="stick" id="stickLeft"><div class="nub"></div></div>
+
+    <div class="dpad">
+      <div></div><div class="btn" data-key="dpad_up">▲</div><div></div>
+      <div class="btn" data-key="dpad_left">◀</div><div class="crossCenter"></div><div class="btn" data-key="dpad_right">▶</div>
+      <div></div><div class="btn" data-key="dpad_down">▼</div><div></div>
+    </div>
+
+    <div class="centerBtns">
+      <div class="btn" data-key="select">Select</div>
+      <div class="btn homeBtn" data-key="home">Home</div>
+      <div class="btn" data-key="start">Start</div>
+    </div>
+    <div class="subBtns">
+      <div class="btn" data-key="back">Atrás</div>
+      <div class="btn" data-key="dpad_center">OK</div>
+    </div>
+
+    <div class="abxy">
+      <div></div><div class="btn y" data-key="y">Y</div><div></div>
+      <div class="btn x" data-key="x">X</div><div></div><div class="btn b" data-key="b">B</div>
+      <div></div><div class="btn a" data-key="a">A</div><div></div>
+    </div>
+
+    <div id="hint">Gira tu iPhone para jugar como control acostado</div>
+  </div>
+
+  <div id="bar">
+    <div id="status">Conectando con la TV…</div>
+    <button class="iconBtn" id="gear" aria-label="Ajustes de tamaño y posición">⚙</button>
+    <button class="iconBtn" id="fs" aria-label="Pantalla completa">⛶</button>
+  </div>
+
+  <div id="settings" role="dialog" aria-label="Ajustes del control">
+    <div class="card">
+      <h2>Ajustes del control</h2>
+      <label for="sizeRange">Tamaño del control</label>
+      <div class="row">
+        <button class="bigBtn" id="sizeMinus" aria-label="Más chico">−</button>
+        <input type="range" id="sizeRange" min="70" max="120" step="5" value="100">
+        <button class="bigBtn" id="sizePlus" aria-label="Más grande">+</button>
+        <div class="val" id="sizeVal">100%</div>
+      </div>
+      <label>Posición</label>
+      <div class="arrows">
+        <div></div><button class="bigBtn" data-move="0,-1" aria-label="Mover arriba">↑</button><div></div>
+        <button class="bigBtn" data-move="-1,0" aria-label="Mover a la izquierda">←</button>
+        <button class="bigBtn" data-move="0,0" aria-label="Centrar">◎</button>
+        <button class="bigBtn" data-move="1,0" aria-label="Mover a la derecha">→</button>
+        <div></div><button class="bigBtn" data-move="0,1" aria-label="Mover abajo">↓</button><div></div>
+      </div>
+      <label for="posX">Posición izquierda / derecha</label>
+      <div class="row"><input type="range" id="posX" min="-10" max="10" step="1" value="0"><div class="val" id="posXVal">0</div></div>
+      <label for="posY">Posición arriba / abajo</label>
+      <div class="row"><input type="range" id="posY" min="-10" max="10" step="1" value="0"><div class="val" id="posYVal">0</div></div>
+      <button class="wide" id="resetSettings">Restablecer</button>
+      <button class="wide close" id="closeSettings">Listo, a jugar</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var statusEl=document.getElementById('status');
+  function send(obj){
+    fetch('/events',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(obj),keepalive:true}).catch(function(){});
+  }
+  function ping(){
+    fetch('/ping',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+      statusEl.textContent=j.adbShellReady
+        ? 'Conectado a la TV ('+j.ip+') · ADB listo · v1.6'
+        : 'Puente activo ('+j.ip+') · ADB: '+j.adbStatus+' · v1.6';
+    }).catch(function(){statusEl.textContent='Sin conexión con el puente. Revisa que la app esté abierta en la TV y en la misma Wi-Fi.';});
+  }
+  ping(); setInterval(ping,4000);
+  document.getElementById('fs').addEventListener('click',function(){
+    if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();
+  });
+
+  // ---- Tamaño y posición del control, guardados en el iPhone ----
+  var pad=document.getElementById('pad'), stage=document.getElementById('stage');
+  var settings={scale:100,tx:0,ty:0};
+  try{
+    var saved=JSON.parse(localStorage.getItem('puenteGamepadSettings')||'null');
+    if(saved&&saved.scale)settings=saved;
+  }catch(e){}
+  var sizeRange=document.getElementById('sizeRange'), sizeVal=document.getElementById('sizeVal');
+  var posX=document.getElementById('posX'), posY=document.getElementById('posY');
+  var posXVal=document.getElementById('posXVal'), posYVal=document.getElementById('posYVal');
+  function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+  function applySettings(save){
+    settings.scale=clamp(Math.round(settings.scale)||100,70,120);
+    settings.tx=clamp(Math.round(settings.tx)||0,-10,10);
+    settings.ty=clamp(Math.round(settings.ty)||0,-10,10);
+    document.documentElement.style.setProperty('--s',settings.scale/100);
+    // El escenario deja 3.5% de margen por lado: la posición se limita a
+    // ese margen para que ningún botón se salga de la pantalla.
+    var maxX=pad.clientWidth*0.035, maxY=pad.clientHeight*0.035;
+    var px=clamp(settings.tx/100*pad.clientWidth,-maxX,maxX);
+    var py=clamp(settings.ty/100*pad.clientHeight,-maxY,maxY);
+    stage.style.transform='translate('+px+'px,'+py+'px)';
+    sizeRange.value=settings.scale; sizeVal.textContent=settings.scale+'%';
+    posX.value=settings.tx; posXVal.textContent=settings.tx;
+    posY.value=settings.ty; posYVal.textContent=settings.ty;
+    if(save){try{localStorage.setItem('puenteGamepadSettings',JSON.stringify(settings));}catch(e){}}
+  }
+  sizeRange.addEventListener('input',function(){settings.scale=+sizeRange.value;applySettings(true);});
+  document.getElementById('sizeMinus').addEventListener('click',function(){settings.scale-=5;applySettings(true);});
+  document.getElementById('sizePlus').addEventListener('click',function(){settings.scale+=5;applySettings(true);});
+  posX.addEventListener('input',function(){settings.tx=+posX.value;applySettings(true);});
+  posY.addEventListener('input',function(){settings.ty=+posY.value;applySettings(true);});
+  document.querySelectorAll('[data-move]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var p=b.getAttribute('data-move').split(',');
+      if(p[0]==='0'&&p[1]==='0'){settings.tx=0;settings.ty=0;}
+      else{settings.tx+=+p[0];settings.ty+=+p[1];}
+      applySettings(true);
+    });
+  });
+  document.getElementById('resetSettings').addEventListener('click',function(){
+    settings={scale:100,tx:0,ty:0};applySettings(true);
+  });
+  var settingsEl=document.getElementById('settings');
+  document.getElementById('gear').addEventListener('click',function(){settingsEl.classList.add('open');});
+  document.getElementById('closeSettings').addEventListener('click',function(){settingsEl.classList.remove('open');});
+  window.addEventListener('resize',function(){applySettings(false);});
+  window.addEventListener('orientationchange',function(){setTimeout(function(){applySettings(false);},60);});
+  applySettings(false);
+
+  // Botones: keydown al tocar, refresco cada 250 ms mientras se mantiene
+  // (el puente repite el botón mantenido en su propio temporizador firme,
+  // cada 60/90 ms; este refresco solo le dice que sigue apretado) y keyup
+  // al soltar, que detiene la repetición al instante.
+  document.querySelectorAll('[data-key]').forEach(function(el){
+    var key=el.getAttribute('data-key'), timer=null;
+    function down(ev){
+      ev.preventDefault();
+      if(timer)return;
+      el.classList.add('on');
+      if(navigator.vibrate)navigator.vibrate(10);
+      send({type:'keydown',key:key});
+      timer=setInterval(function(){send({type:'keydown',key:key});},250);
+    }
+    function up(ev){
+      if(ev)ev.preventDefault();
+      el.classList.remove('on');
+      if(timer){clearInterval(timer);timer=null;}
+      send({type:'keyup',key:key});
+    }
+    el.addEventListener('pointerdown',down);
+    el.addEventListener('pointerup',up);
+    el.addEventListener('pointercancel',up);
+    el.addEventListener('pointerleave',function(ev){if(timer)up(ev);});
+    el.addEventListener('contextmenu',function(ev){ev.preventDefault();});
+  });
+
+  // Un solo joystick, como el PSP: el puente lo convierte a teclas propias
+  // W/A/S/D, distintas de la cruceta, y mantiene la tecla sostenida mientras
+  // el stick siga empujado, para que el personaje avance parejo y no a
+  // pulsaciones pequeñas. La página refresca el eje cada
+  // 90 ms mientras el stick se mantiene empujado (aunque el dedo no se
+  // mueva) y manda de inmediato cuando la dirección cambia o se suelta.
+  function stick(id,name){
+    var el=document.getElementById(id), nub=el.querySelector('.nub');
+    var active=null,last=0,timer=null,curX=0,curY=0,lastDir='';
+    function dirKey(){
+      var dx=Math.abs(curX)>=0.55?(curX>0?'R':'L'):'';
+      var dy=Math.abs(curY)>=0.55?(curY>0?'D':'U'):'';
+      return dx+dy;
+    }
+    function sendAxis(){
+      last=Date.now();lastDir=dirKey();
+      send({type:'axis',stick:name,x:+curX.toFixed(2),y:+curY.toFixed(2)});
+    }
+    function pos(ev){
+      var r=el.getBoundingClientRect();
+      var dx=(ev.clientX-(r.left+r.width/2))/(r.width/2);
+      var dy=(ev.clientY-(r.top+r.height/2))/(r.height/2);
+      var m=Math.sqrt(dx*dx+dy*dy);
+      if(m>1){dx/=m;dy/=m;}
+      curX=dx;curY=dy;
+      nub.style.transform='translate(-50%,-50%) translate('+(dx*r.width*0.26)+'px,'+(dy*r.height*0.26)+'px)';
+      // Dirección nueva o suelta: mandar ya, sin esperar el refresco.
+      if(dirKey()!==lastDir||Date.now()-last>80)sendAxis();
+    }
+    el.addEventListener('pointerdown',function(ev){
+      ev.preventDefault();active=ev.pointerId;
+      try{el.setPointerCapture(active);}catch(e){}
+      pos(ev);
+      if(timer)clearInterval(timer);
+      timer=setInterval(function(){
+        if(active!==null&&(Math.abs(curX)>=0.55||Math.abs(curY)>=0.55))sendAxis();
+      },90);
+    });
+    el.addEventListener('pointermove',function(ev){
+      if(active===ev.pointerId)pos(ev);
+    });
+    function end(ev){
+      if(active!==ev.pointerId)return;
+      active=null;curX=0;curY=0;lastDir='';
+      if(timer){clearInterval(timer);timer=null;}
+      nub.style.transform='translate(-50%,-50%)';
+      send({type:'axis',stick:name,x:0,y:0});
+    }
+    el.addEventListener('pointerup',end);
+    el.addEventListener('pointercancel',end);
+  }
+  stick('stickLeft','left');
+  })();
+</script>
+</body>
+</html>
