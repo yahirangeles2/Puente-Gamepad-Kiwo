@@ -212,8 +212,8 @@
   function ping(){
     fetch('/ping',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
       statusEl.textContent=j.adbShellReady
-        ? 'Conectado a la TV ('+j.ip+') · ADB listo · v1.7'
-        : 'Puente activo ('+j.ip+') · ADB: '+j.adbStatus+' · v1.7';
+        ? 'Conectado a la TV ('+j.ip+') · ADB listo · v1.8'
+        : 'Puente activo ('+j.ip+') · ADB: '+j.adbStatus+' · v1.8';
     }).catch(function(){statusEl.textContent='Sin conexión con el puente. Revisa que la app esté abierta en la TV y en la misma Wi-Fi.';});
   }
   ping(); setInterval(ping,4000);

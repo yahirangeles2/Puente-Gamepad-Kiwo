@@ -24,8 +24,8 @@ ajusta OUT_DIR si compilas en otra maquina.
 
 1. En la TV activa Opciones de desarrollador y Depuracion por USB.
 2. Instala el APK y abre la app; deja el puente iniciado.
-3. En la TV, abre Ajustes de accesibilidad y activa "Puente Gamepad Kiwo: stick táctil".
-4. En PPSSPP activa los controles táctiles y el stick analógico; ajusta la opacidad a 0
-   para ocultarlos. Los controles deben seguir habilitados para recibir el gesto.
-5. Si hace falta, muestra temporalmente los controles y calibra centro/radio desde la app.
-6. En el iPhone, en la misma Wi-Fi, abre `http://IP-de-la-TV:8765/?v=1.7`.
+3. Abre PPSSPP una vez para que cree su configuración y luego ciérralo.
+4. En Puente Gamepad pulsa "Configurar PPSSPP". Se respalda el INI antes de cambiarlo.
+5. Activa "Puente Gamepad Kiwo: stick táctil" en Ajustes de accesibilidad.
+6. Abre PPSSPP. Los controles táctiles están habilitados, pero con opacidad cero.
+7. En el iPhone, en la misma Wi-Fi, abre `http://IP-de-la-TV:8765/?v=1.8`.

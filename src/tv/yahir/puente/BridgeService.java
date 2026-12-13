@@ -44,6 +44,7 @@ public class BridgeService extends Service {
     public static final String ACTION_START = "tv.yahir.puentegamepad.START";
     public static final String ACTION_STOP = "tv.yahir.puentegamepad.STOP";
     public static final String ACTION_RETRY_ADB = "tv.yahir.puentegamepad.RETRY_ADB";
+    public static final String ACTION_CONFIGURE_PPSSPP = "tv.yahir.puentegamepad.CONFIGURE_PPSSPP";
     public static final int PORT = 8765;
     private static final String CHANNEL_ID = "puente_gamepad";
     private static final int NOTIF_ID = 8765;
@@ -105,6 +106,9 @@ public class BridgeService extends Service {
         if (ACTION_RETRY_ADB.equals(action)) {
             adb.disconnect();
             adb.connect();
+        } else if (ACTION_CONFIGURE_PPSSPP.equals(action)) {
+            new Thread(this::configurePpssppTouchControls, "ppsspp-config")
+                    .start();
         }
         return START_STICKY;
     }
@@ -263,6 +267,97 @@ public class BridgeService extends Service {
         }
     }
 
+    private void configurePpssppTouchControls() {
+        BridgeState.lastInjection = "Buscando ppsspp.ini para habilitar el stick invisible…";
+        BridgeState.changed();
+        if (!adb.isShellReady()) {
+            adb.connect();
+            for (int i = 0; i < 40 && running && !adb.isShellReady(); i++) {
+                try { Thread.sleep(250); } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+        if (!adb.isShellReady()) {
+            BridgeState.lastInjection = "No se pudo configurar PPSSPP: ADB no está listo.";
+            BridgeState.changed();
+            return;
+        }
+
+        String marker = "__KIWO_PPSSPP_" + Long.toHexString(System.nanoTime()) + "__";
+        if (!adb.sendShell(buildPpssppConfigCommand(marker))) {
+            BridgeState.lastInjection = "No se pudo enviar la configuración por ADB.";
+            BridgeState.changed();
+            return;
+        }
+
+        String successMarker = marker + ":OK";
+        String resultMarker = marker + ":";
+        for (int i = 0; i < 300 && running; i++) {
+            String output = adb.getShellOutputTail();
+            if (output.contains(successMarker)) {
+                BridgeState.lastInjection =
+                        "PPSSPP configurado: controles ocultos y stick analógico habilitado. "
+                                + "Se guardó una copia .puente.bak; vuelve a abrir PPSSPP.";
+                BridgeState.changed();
+                return;
+            }
+            int resultAt = output.lastIndexOf(resultMarker);
+            if (resultAt >= 0) {
+                int resultStart = resultAt + resultMarker.length();
+                int resultEnd = output.indexOf('\n', resultStart);
+                String result = output.substring(resultStart,
+                        resultEnd >= 0 ? resultEnd : output.length()).trim();
+                if (!result.isEmpty() && !result.equals("%s")) {
+                    BridgeState.lastInjection = "No se pudo configurar PPSSPP: " + result;
+                    BridgeState.changed();
+                    return;
+                }
+            }
+            try { Thread.sleep(100); } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        BridgeState.lastInjection =
+                "ADB no confirmó el resultado. Revisa que PPSSPP use PSP/SYSTEM/ppsspp.ini.";
+        BridgeState.changed();
+    }
+
+    private static String buildPpssppConfigCommand(String marker) {
+        String awk = "awk -v section=\"$section\" -v key=\"$key\" -v value=\"$value\" '"
+                + "function add_missing(){if(in_section&&!found){print key \" = \" value;found=1}}"
+                + "BEGIN{in_section=0;section_seen=0;found=0}"
+                + "/^\\[[^]]+\\][[:space:]]*$/"
+                + "{add_missing();in_section=($0==\"[\" section \"]\");"
+                + "if(in_section){section_seen=1;found=0}print;next}"
+                + "{pattern=\"^[[:space:]]*\" key \"[[:space:]]*=\";"
+                + "if(in_section&&$0~pattern){if(!found)print key \" = \" value;"
+                + "found=1;next}print}"
+                + "END{add_missing();if(!section_seen){print \"\";"
+                + "print \"[\" section \"]\";print key \" = \" value}}' "
+                + "\"$file\" > \"$tmp\" && mv \"$tmp\" \"$file\"";
+        return "result=NO_CONFIG; "
+                + "file=$(find /sdcard -type f -path '*/PSP/SYSTEM/ppsspp.ini' "
+                + "-print 2>/dev/null | head -n 1); "
+                + "if [ -n \"$file\" ]; then "
+                + "am force-stop org.ppsspp.ppsspp >/dev/null 2>&1; "
+                + "am force-stop org.ppsspp.ppssppgold >/dev/null 2>&1; "
+                + "backup=\"$file.puente.bak\"; "
+                + "if [ -e \"$backup\" ] || cp -p \"$file\" \"$backup\"; then "
+                + "upsert(){ section=\"$1\"; key=\"$2\"; value=\"$3\"; "
+                + "tmp=\"$file.puente.tmp\"; " + awk + "; }; "
+                + "if upsert Control ShowTouchControls True "
+                + "&& upsert Control TouchButtonOpacity 0 "
+                + "&& upsert TouchControls.Landscape ShowAnalogStick True "
+                + "&& upsert TouchControls.Landscape AnalogStickX 0.13 "
+                + "&& upsert TouchControls.Landscape AnalogStickY 0.80; then "
+                + "result=OK; else cp -p \"$backup\" \"$file\"; result=WRITE_FAILED; fi; "
+                + "else result=BACKUP_FAILED; fi; fi; "
+                + "printf '\\n" + marker + ":%s\\n' \"$result\"";
+    }
+
     private void enqueueTap(int code, String label) {
         offerInject(new Inject("input keyevent " + code));
         BridgeState.lastEvent = label + " -> input keyevent " + code;
@@ -388,7 +483,7 @@ public class BridgeService extends Service {
             } else if ("GET".equals(method) && ("/".equals(path) || "/index.html".equals(path))) {
                 respond(os, 200, "text/html; charset=utf-8", gamepadHtml);
             } else if ("GET".equals(method) && "/ping".equals(path)) {
-                String json = "{\"ok\":true,\"app\":\"Puente Gamepad Kiwo\",\"version\":\"1.7\",\"port\":" + PORT
+                String json = "{\"ok\":true,\"app\":\"Puente Gamepad Kiwo\",\"version\":\"1.8\",\"port\":" + PORT
                         + ",\"ip\":\"" + BridgeState.localIp + "\""
                         + ",\"adbConnected\":" + adb.isConnected()
                         + ",\"adbShellReady\":" + adb.isShellReady()
