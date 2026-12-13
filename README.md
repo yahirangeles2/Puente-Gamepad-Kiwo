@@ -3,13 +3,15 @@
 Convierte un iPhone en gamepad para una Kiwo KWTV50 (Android TV), sin Termux.
 
 La app corre en la TV, sirve la pagina del mando en el puerto 8765 y mete los
-botones por ADB local (127.0.0.1:5555). Un solo joystick, como el PSP:
-W/A/S/D para el analogico en PPSSPP, cruceta y botones A/B/X/Y, LB/RB, LT/RT,
-Select/Start, Home/Atras. Tamano y posicion ajustables desde el iPhone.
+botones por ADB local (127.0.0.1:5555). El stick del iPhone controla el stick
+tactil virtual de PPSSPP con un gesto continuo de accesibilidad; los controles
+tactiles de PPSSPP pueden dejarse activos con opacidad cero. La cruceta y los
+botones A/B/X/Y, LB/RB, LT/RT, Select/Start y Home/Atras siguen usando ADB.
 
 ## Compilar
 
-Necesitas el SDK de Android (build-tools 34, plataforma android-34) y JDK 17.
+Necesitas Android 8.0 o posterior en la TV, el SDK de Android (build-tools 34,
+plataforma android-34) y JDK 17.
 
 ```bash
 ./build.sh
@@ -22,5 +24,8 @@ ajusta OUT_DIR si compilas en otra maquina.
 
 1. En la TV activa Opciones de desarrollador y Depuracion por USB.
 2. Instala el APK y abre la app; deja el puente iniciado.
-3. En el iPhone, en la misma Wi-Fi, abre `http://IP-de-la-TV:8765/?v=1.6`.
-4. En PPSSPP mapea el analogico a kbd.W/S/A/D y L/R con LB/RB.
+3. Abre PPSSPP una vez para que cree su configuración y luego ciérralo.
+4. En Puente Gamepad pulsa "Configurar PPSSPP". Se respalda el INI antes de cambiarlo.
+5. Activa "Puente Gamepad Kiwo: stick táctil" en Ajustes de accesibilidad.
+6. Abre PPSSPP. Los controles táctiles están habilitados, pero con opacidad cero.
+7. En el iPhone, en la misma Wi-Fi, abre `http://IP-de-la-TV:8765/?v=1.9`.

@@ -212,8 +212,8 @@
   function ping(){
     fetch('/ping',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
       statusEl.textContent=j.adbShellReady
-        ? 'Conectado a la TV ('+j.ip+') · ADB listo · v1.6'
-        : 'Puente activo ('+j.ip+') · ADB: '+j.adbStatus+' · v1.6';
+        ? 'Conectado a la TV ('+j.ip+') · ADB listo · v1.9'
+        : 'Puente activo ('+j.ip+') · ADB: '+j.adbStatus+' · v1.9';
     }).catch(function(){statusEl.textContent='Sin conexión con el puente. Revisa que la app esté abierta en la TV y en la misma Wi-Fi.';});
   }
   ping(); setInterval(ping,4000);
@@ -298,12 +298,8 @@
     el.addEventListener('contextmenu',function(ev){ev.preventDefault();});
   });
 
-  // Un solo joystick, como el PSP: el puente lo convierte a teclas propias
-  // W/A/S/D, distintas de la cruceta, y mantiene la tecla sostenida mientras
-  // el stick siga empujado, para que el personaje avance parejo y no a
-  // pulsaciones pequeñas. La página refresca el eje cada
-  // 90 ms mientras el stick se mantiene empujado (aunque el dedo no se
-  // mueva) y manda de inmediato cuando la dirección cambia o se suelta.
+  // El puente arrastra el stick táctil virtual de PPSSPP. Los refrescos
+  // mantienen el gesto continuo y el evento cero lo libera al soltar.
   function stick(id,name){
     var el=document.getElementById(id), nub=el.querySelector('.nub');
     var active=null,last=0,timer=null,curX=0,curY=0,lastDir='';
