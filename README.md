@@ -28,4 +28,4 @@ ajusta OUT_DIR si compilas en otra maquina.
 4. En Puente Gamepad pulsa "Configurar PPSSPP". Se respalda el INI antes de cambiarlo.
 5. Activa "Puente Gamepad Kiwo: stick táctil" en Ajustes de accesibilidad.
 6. Abre PPSSPP. Los controles táctiles están habilitados, pero con opacidad cero.
-7. En el iPhone, en la misma Wi-Fi, abre `http://IP-de-la-TV:8765/?v=1.8`.
+7. En el iPhone, en la misma Wi-Fi, abre `http://IP-de-la-TV:8765/?v=1.9`.

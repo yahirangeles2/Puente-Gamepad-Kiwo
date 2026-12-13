@@ -292,7 +292,7 @@ public class BridgeService extends Service {
             return;
         }
 
-        String successMarker = marker + ":OK";
+        String successMarker = marker + ":OK:";
         String resultMarker = marker + ":";
         for (int i = 0; i < 300 && running; i++) {
             String output = adb.getShellOutputTail();
@@ -307,10 +307,18 @@ public class BridgeService extends Service {
             if (resultAt >= 0) {
                 int resultStart = resultAt + resultMarker.length();
                 int resultEnd = output.indexOf('\n', resultStart);
-                String result = output.substring(resultStart,
+                String resultLine = output.substring(resultStart,
                         resultEnd >= 0 ? resultEnd : output.length()).trim();
-                if (!result.isEmpty() && !result.equals("%s")) {
-                    BridgeState.lastInjection = "No se pudo configurar PPSSPP: " + result;
+                int detailSeparator = resultLine.indexOf(':');
+                String result = detailSeparator >= 0
+                        ? resultLine.substring(0, detailSeparator) : resultLine;
+                if ("NO_CONFIG".equals(result)
+                        || "BACKUP_FAILED".equals(result)
+                        || "WRITE_FAILED".equals(result)) {
+                    String detail = detailSeparator >= 0
+                            ? resultLine.substring(detailSeparator + 1).trim() : "";
+                    BridgeState.lastInjection = "No se pudo configurar PPSSPP: " + result
+                            + (detail.isEmpty() ? "" : "\nDetalle: " + detail);
                     BridgeState.changed();
                     return;
                 }
@@ -320,8 +328,9 @@ public class BridgeService extends Service {
                 return;
             }
         }
-        BridgeState.lastInjection =
-                "ADB no confirmó el resultado. Revisa que PPSSPP use PSP/SYSTEM/ppsspp.ini.";
+        String shellOutput = adb.getShellOutputTail();
+        BridgeState.lastInjection = "ADB no confirmó el resultado en 30 segundos."
+                + (shellOutput.isEmpty() ? "" : "\nSalida completa del shell:\n" + shellOutput);
         BridgeState.changed();
     }
 
@@ -337,8 +346,8 @@ public class BridgeService extends Service {
                 + "found=1;next}print}"
                 + "END{add_missing();if(!section_seen){print \"\";"
                 + "print \"[\" section \"]\";print key \" = \" value}}' "
-                + "\"$file\" > \"$tmp\" && mv \"$tmp\" \"$file\"";
-        return "result=NO_CONFIG; "
+                + "\"$file\" > \"$tmp\" 2> \"$err\" && mv \"$tmp\" \"$file\"";
+        return "result=NO_CONFIG; configError=; "
                 + "file=$(find /sdcard -type f -path '*/PSP/SYSTEM/ppsspp.ini' "
                 + "-print 2>/dev/null | head -n 1); "
                 + "if [ -n \"$file\" ]; then "
@@ -347,7 +356,11 @@ public class BridgeService extends Service {
                 + "backup=\"$file.puente.bak\"; "
                 + "if [ -e \"$backup\" ] || cp -p \"$file\" \"$backup\"; then "
                 + "upsert(){ section=\"$1\"; key=\"$2\"; value=\"$3\"; "
-                + "tmp=\"$file.puente.tmp\"; " + awk + "; }; "
+                + "tmp=\"$file.puente.tmp\"; err=\"$file.puente.err\"; "
+                + awk + "; "
+                + "if [ $? -ne 0 ]; then configError=$(tr '\\n' ' ' < \"$err\"); "
+                + "rm -f \"$tmp\" \"$err\"; return 1; fi; "
+                + "rm -f \"$err\"; }; "
                 + "if upsert Control ShowTouchControls True "
                 + "&& upsert Control TouchButtonOpacity 0 "
                 + "&& upsert TouchControls.Landscape ShowAnalogStick True "
@@ -355,7 +368,7 @@ public class BridgeService extends Service {
                 + "&& upsert TouchControls.Landscape AnalogStickY 0.80; then "
                 + "result=OK; else cp -p \"$backup\" \"$file\"; result=WRITE_FAILED; fi; "
                 + "else result=BACKUP_FAILED; fi; fi; "
-                + "printf '\\n" + marker + ":%s\\n' \"$result\"";
+                + "printf '\\n%s:%s:%s\\n' '" + marker + "' \"$result\" \"$configError\"";
     }
 
     private void enqueueTap(int code, String label) {
@@ -483,7 +496,7 @@ public class BridgeService extends Service {
             } else if ("GET".equals(method) && ("/".equals(path) || "/index.html".equals(path))) {
                 respond(os, 200, "text/html; charset=utf-8", gamepadHtml);
             } else if ("GET".equals(method) && "/ping".equals(path)) {
-                String json = "{\"ok\":true,\"app\":\"Puente Gamepad Kiwo\",\"version\":\"1.8\",\"port\":" + PORT
+                String json = "{\"ok\":true,\"app\":\"Puente Gamepad Kiwo\",\"version\":\"1.9\",\"port\":" + PORT
                         + ",\"ip\":\"" + BridgeState.localIp + "\""
                         + ",\"adbConnected\":" + adb.isConnected()
                         + ",\"adbShellReady\":" + adb.isShellReady()

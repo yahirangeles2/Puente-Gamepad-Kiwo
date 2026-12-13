@@ -36,7 +36,7 @@ public class MainActivity extends Activity implements BridgeState.Listener {
         root.setPadding(pad, pad, pad, pad);
         scroll.addView(root);
 
-        TextView title = text("Puente Gamepad Kiwo v1.8", 34, Color.WHITE, true);
+        TextView title = text("Puente Gamepad Kiwo v1.9", 34, Color.WHITE, true);
         root.addView(title);
         TextView subtitle = text(
                 "Convierte tu iPhone en gamepad para esta TV, sin Termux. "
@@ -68,7 +68,7 @@ public class MainActivity extends Activity implements BridgeState.Listener {
         buttons.addView(accessibilityButton);
         root.addView(buttons);
 
-        Button configurePpssppButton = button("Configurar PPSSPP (v1.8)");
+        Button configurePpssppButton = button("Configurar PPSSPP (v1.9)");
         configurePpssppButton.setOnClickListener(v -> sendToService(
                 BridgeService.ACTION_CONFIGURE_PPSSPP));
         root.addView(configurePpssppButton);
@@ -94,11 +94,11 @@ public class MainActivity extends Activity implements BridgeState.Listener {
                 + "3. Deja esta app abierta con el puente iniciado. Si en la TV sale el aviso "
                 + "\"Permitir depuracion por USB\", marca permitir siempre y dale Permitir.\n"
                 + "4. En tu iPhone, conectado a la misma Wi-Fi que la TV, abre la direccion que sale arriba "
-                + "(http://IP-de-la-TV:8765/?v=1.8). Ahi esta el gamepad, como control acostado: "
+                + "(http://IP-de-la-TV:8765/?v=1.9). Ahi esta el gamepad, como control acostado: "
                 + "gira el iPhone a horizontal. Con el engrane de arriba puedes ajustar el tamano "
                 + "y la posicion del control; se guarda solo en tu iPhone.\n"
                 + "5. Ya conectado, cambia a PPSSPP o a tu juego sin cerrar esta app: el puente sigue corriendo en segundo plano.\n\n"
-                + "Version 1.8: configura por ADB ShowTouchControls=True, TouchButtonOpacity=0 y "
+                + "Version 1.9: configura por ADB ShowTouchControls=True, TouchButtonOpacity=0 y "
                 + "ShowAnalogStick=True en PSP/SYSTEM/ppsspp.ini. El stick del telefono arrastra "
                 + "el stick tactil virtual de PPSSPP con un toque continuo; ya no simula W/A/S/D "
                 + "con pulsaciones. Los botones y "
@@ -160,10 +160,10 @@ public class MainActivity extends Activity implements BridgeState.Listener {
             sb.append("Error del puente: ").append(BridgeState.serverError).append("\n");
         }
         sb.append("IP de esta TV: ").append(ip).append("\n");
-        // ?v=1.8 obliga a Safari a cargar la pagina nueva tras actualizar,
+        // ?v=1.9 obliga a Safari a cargar la pagina nueva tras actualizar,
         // en vez de la guardada en cache de la version anterior.
         sb.append("Abre en tu iPhone:  http://").append(ip).append(":")
-                .append(BridgeService.PORT).append("/?v=1.8\n");
+                .append(BridgeService.PORT).append("/?v=1.9\n");
         sb.append("ADB: ").append(BridgeState.adbStatus).append("\n");
         sb.append("Stick táctil: ").append(BridgeState.accessibilityStatus).append("\n");
         if (!BridgeState.adbError.isEmpty()) {

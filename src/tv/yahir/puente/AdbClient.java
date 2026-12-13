@@ -173,7 +173,7 @@ public final class AdbClient {
                     // Confirmar recepcion y guardar la cola de salida para diagnostico.
                     writeMessage(A_OKAY, arg1, arg0, new byte[0]);
                     String text = new String(payload, StandardCharsets.UTF_8);
-                    shellOutputTail = tail(shellOutputTail + text, 300);
+                    shellOutputTail = tail(shellOutputTail + text, 4096);
                 } else if (cmd == A_CLSE) {
                     if (arg1 == SHELL_LOCAL_ID || shellReady) {
                         shellReady = false;
