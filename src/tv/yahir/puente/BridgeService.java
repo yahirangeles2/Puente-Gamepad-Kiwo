@@ -33,10 +33,6 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Servicio en primer plano: servidor HTTP en el puerto 8765 + inyeccion por ADB local.
@@ -61,15 +57,8 @@ public class BridgeService extends Service {
     // acumular un retraso que siga moviendo al personaje tras soltar.
     private final BlockingQueue<Inject> injectQueue = new ArrayBlockingQueue<>(16);
     private final HeldRepeat heldRepeat = new HeldRepeat();
-    // v1.6: el joystick se manda SOSTENIDO, no a toques. Por cada direccion
-    // activa corre en el shell de la TV un ciclo en segundo plano que mantiene
-    // la tecla apretada (input keyevent --longpress en ciclo)
-    // mientras exista su archivo bandera; al soltar se borra la bandera y el
-    // ciclo termina. Asi PPSSPP ve la tecla presionada sin huecos y el
-    // personaje avanza parejo, no a pulsaciones pequenas.
-    private final Map<Integer, String> stickLoopFiles = new HashMap<>();
     private volatile long lastAxisRefreshMs = 0;
-    private long stickLoopSeq = 0;
+    private volatile boolean stickPressed = false;
 
     /** Comando a inyectar. Las repeticiones llevan codigo+generacion para
      *  poder descartarlas si el boton/stick ya se solto antes de inyectar. */
@@ -201,7 +190,8 @@ public class BridgeService extends Service {
         running = false;
         heldRepeat.clear();
         injectQueue.clear();
-        stopAllStickLoopsDirect();
+        stickPressed = false;
+        TouchStickAccessibilityService.updateStick(false, 0, 0);
         BridgeState.serverRunning = false;
         BridgeState.changed();
         try { if (serverSocket != null) serverSocket.close(); } catch (IOException ignored) {}
@@ -235,9 +225,7 @@ public class BridgeService extends Service {
                     sb.append("input keyevent ").append(h.code);
                 }
                 if (sb.length() == 0) continue;
-                // Varios codigos en un solo envio shell, separados por ';':
-                // es sintaxis del shell de Android de siempre, no depende de
-                // la version (a diferencia de --longpress, que no se usa).
+                // Varios codigos en un solo envio shell, separados por ';'.
                 cmd = sb.toString();
             }
             if (!adb.isShellReady()) {
@@ -303,16 +291,11 @@ public class BridgeService extends Service {
         while (running) {
             try { Thread.sleep(10); } catch (InterruptedException ignored) {}
             if (!running) continue;
-            // Si la pagina dejo de refrescar el eje (solto, cerro Safari o
-            // perdio Wi-Fi), apagar los ciclos sostenidos del joystick.
-            synchronized (stickLoopFiles) {
-                if (!stickLoopFiles.isEmpty()
-                        && System.currentTimeMillis() - lastAxisRefreshMs > 600) {
-                    for (String f : stickLoopFiles.values()) {
-                        offerInject(new Inject("rm -f " + f));
-                    }
-                    stickLoopFiles.clear();
-                }
+            // Si el telefono deja de refrescar el eje, soltar el toque para
+            // que una desconexion no deje el stick virtual pulsado.
+            if (stickPressed && System.currentTimeMillis() - lastAxisRefreshMs > 600) {
+                stickPressed = false;
+                TouchStickAccessibilityService.updateStick(false, 0, 0);
             }
             if (heldRepeat.isEmpty()) continue;
             List<HeldRepeat.Held> due = heldRepeat.collectDue(System.currentTimeMillis());
@@ -325,50 +308,6 @@ public class BridgeService extends Service {
             offerInject(new Inject(new ArrayList<>(due)));
         }
     }
-
-
-    /** Arranca/apaga los ciclos sostenidos del joystick segun direcciones activas. */
-    private void updateStickLoops(List<Integer> active, long nowMs) {
-        lastAxisRefreshMs = nowMs;
-        Set<Integer> want = new HashSet<>(active);
-        synchronized (stickLoopFiles) {
-            List<Integer> toStop = new ArrayList<>();
-            for (Integer code : stickLoopFiles.keySet()) {
-                if (!want.contains(code)) toStop.add(code);
-            }
-            for (Integer code : toStop) {
-                offerInject(new Inject("rm -f " + stickLoopFiles.remove(code)));
-            }
-            for (Integer code : want) {
-                if (stickLoopFiles.containsKey(code)) continue;
-                String file = "/data/local/tmp/puente_stick_" + code + "_"
-                        + (++stickLoopSeq) + "_" + nowMs;
-                stickLoopFiles.put(code, file);
-                // Ciclo en segundo plano en el shell de la TV: mantiene la
-                // tecla apretada con --longpress vuelta tras vuelta sin
-                // huecos. NO usar --duration: en esta Kiwo no existe y el
-                // comando lo tomaba como tecla desconocida (PPSSPP lo
-                // registro como kbd.00?). Tope de vueltas para que ningun
-                // ciclo quede huerfano para siempre.
-                String cmd = "touch " + file + "; (i=0; while [ -f " + file
-                        + " ] && [ $i -lt 10000 ]; do input keyevent " + code
-                        + "; i=$((i+1)); sleep 0.05; done; rm -f " + file + ") &";
-                offerInject(new Inject(cmd));
-                BridgeState.lastEvent = "joystick sostenido -> keyevent " + code;
-            }
-        }
-    }
-
-    private void stopAllStickLoopsDirect() {
-        synchronized (stickLoopFiles) {
-            if (stickLoopFiles.isEmpty()) return;
-            StringBuilder sb = new StringBuilder("rm -f");
-            for (String f : stickLoopFiles.values()) sb.append(' ').append(f);
-            stickLoopFiles.clear();
-            if (adb != null) adb.sendShell(sb.toString());
-        }
-    }
-
     private void handleEvent(EventParser.Event e) {
         BridgeState.eventsReceived++;
         long now = System.currentTimeMillis();
@@ -387,11 +326,18 @@ public class BridgeService extends Service {
             BridgeState.lastEvent = "keyup " + GamepadKeys.normalize(e.key);
         } else if ("axis".equals(e.type)) {
             BridgeState.lastEvent = e.toString();
-            // v1.6: un solo joystick (el izquierdo, como el PSP). El derecho
-            // ya no existe en la pagina; si llegara un eje derecho viejo, se ignora.
+            // El stick izquierdo controla el stick tactil virtual de PPSSPP.
+            // Los botones siguen inyectandose por ADB como antes.
             if (!"right".equals(e.stick)) {
-                List<Integer> active = HeldRepeat.axisCodes(false, e.x, e.y, e.hasX, e.hasY);
-                updateStickLoops(active, now);
+                lastAxisRefreshMs = now;
+                boolean down = Math.hypot(e.x, e.y) >= HeldRepeat.AXIS_THRESHOLD;
+                stickPressed = down;
+                TouchStickAccessibilityService.updateStick(down, e.x, e.y);
+                BridgeState.lastInjection = down
+                        ? (TouchStickAccessibilityService.isConnected()
+                                ? "Stick táctil PPSSPP: x=" + e.x + " y=" + e.y
+                                : "Activa el servicio de accesibilidad para usar el stick táctil")
+                        : "Stick táctil liberado";
             }
         } else {
             BridgeState.lastEvent = e.toString();
@@ -442,7 +388,7 @@ public class BridgeService extends Service {
             } else if ("GET".equals(method) && ("/".equals(path) || "/index.html".equals(path))) {
                 respond(os, 200, "text/html; charset=utf-8", gamepadHtml);
             } else if ("GET".equals(method) && "/ping".equals(path)) {
-                String json = "{\"ok\":true,\"app\":\"Puente Gamepad Kiwo\",\"version\":\"1.6\",\"port\":" + PORT
+                String json = "{\"ok\":true,\"app\":\"Puente Gamepad Kiwo\",\"version\":\"1.7\",\"port\":" + PORT
                         + ",\"ip\":\"" + BridgeState.localIp + "\""
                         + ",\"adbConnected\":" + adb.isConnected()
                         + ",\"adbShellReady\":" + adb.isShellReady()

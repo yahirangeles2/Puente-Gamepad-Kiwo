@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Puente Gamepad Kiwo</string>
+    <string name="accessibility_service_description">Mantiene y mueve el stick táctil de PPSSPP cuando controlas desde el teléfono.</string>
 </resources>

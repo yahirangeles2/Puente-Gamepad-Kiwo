@@ -12,6 +12,7 @@ public final class BridgeState {
     public static volatile String localIp = "";
     public static volatile String adbStatus = "ADB sin conectar";
     public static volatile String adbError = "";
+    public static volatile String accessibilityStatus = "Servicio táctil no activado";
     public static volatile String lastEvent = "(ninguno todavia)";
     public static volatile String lastInjection = "";
     public static volatile long eventsReceived = 0;
