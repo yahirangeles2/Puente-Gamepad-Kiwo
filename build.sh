@@ -15,7 +15,7 @@ mkdir -p build/gen build/classes build/dex
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o build/linked.apk -I "$JAR" --manifest AndroidManifest.xml \
     -A assets --java build/gen --min-sdk-version 26 --target-sdk-version 34 \
-    --version-code 10 --version-name 1.9 build/res.zip
+    --version-code 11 --version-name 1.10 build/res.zip
 
 javac -encoding UTF-8 --release 11 -classpath "$JAR" \
     -d build/classes $(find src build/gen -name '*.java')

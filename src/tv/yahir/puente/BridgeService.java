@@ -347,10 +347,30 @@ public class BridgeService extends Service {
                 + "END{add_missing();if(!section_seen){print \"\";"
                 + "print \"[\" section \"]\";print key \" = \" value}}' "
                 + "\"$file\" > \"$tmp\" 2> \"$err\" && mv \"$tmp\" \"$file\"";
-        return "result=NO_CONFIG; configError=; "
-                + "file=$(find /sdcard -type f -path '*/PSP/SYSTEM/ppsspp.ini' "
-                + "-print 2>/dev/null | head -n 1); "
-                + "if [ -n \"$file\" ]; then "
+        return "result=NO_CONFIG; configError=; file=; "
+                + "checked=' /sdcard/PSP/SYSTEM/ppsspp.ini"
+                + " /storage/emulated/0/PSP/SYSTEM/ppsspp.ini"
+                + " /sdcard/Android/data/org.ppsspp.ppsspp/files/PSP/SYSTEM/ppsspp.ini"
+                + " /sdcard/Android/data/org.ppsspp.ppssppgold/files/PSP/SYSTEM/ppsspp.ini"
+                + " /storage/emulated/0/Android/data/org.ppsspp.ppsspp/files/PSP/SYSTEM/ppsspp.ini"
+                + " /storage/emulated/0/Android/data/org.ppsspp.ppssppgold/files/PSP/SYSTEM/ppsspp.ini'; "
+                + "for candidate in /sdcard/PSP/SYSTEM/ppsspp.ini "
+                + "/storage/emulated/0/PSP/SYSTEM/ppsspp.ini "
+                + "/sdcard/Android/data/org.ppsspp.ppsspp/files/PSP/SYSTEM/ppsspp.ini "
+                + "/sdcard/Android/data/org.ppsspp.ppssppgold/files/PSP/SYSTEM/ppsspp.ini "
+                + "/storage/emulated/0/Android/data/org.ppsspp.ppsspp/files/PSP/SYSTEM/ppsspp.ini "
+                + "/storage/emulated/0/Android/data/org.ppsspp.ppssppgold/files/PSP/SYSTEM/ppsspp.ini; "
+                + "do if [ -f \"$candidate\" ]; then file=\"$candidate\"; break; fi; done; "
+                + "if [ -z \"$file\" ]; then "
+                + "for root in /sdcard "
+                + "/storage/emulated/0/Android/data/org.ppsspp.ppsspp/files "
+                + "/storage/emulated/0/Android/data/org.ppsspp.ppssppgold/files; "
+                + "do [ -d \"$root\" ] || continue; "
+                + "file=$(find \"$root\" -type f -iname ppsspp.ini -print 2>/dev/null | head -n 1); "
+                + "[ -n \"$file\" ] && break; done; fi; "
+                + "if [ -z \"$file\" ]; then configError=\"Rutas buscadas:$checked; "
+                + "almacenamiento SAF/privado puede no ser accesible desde ADB\"; "
+                + "else "
                 + "am force-stop org.ppsspp.ppsspp >/dev/null 2>&1; "
                 + "am force-stop org.ppsspp.ppssppgold >/dev/null 2>&1; "
                 + "backup=\"$file.puente.bak\"; "
@@ -496,7 +516,7 @@ public class BridgeService extends Service {
             } else if ("GET".equals(method) && ("/".equals(path) || "/index.html".equals(path))) {
                 respond(os, 200, "text/html; charset=utf-8", gamepadHtml);
             } else if ("GET".equals(method) && "/ping".equals(path)) {
-                String json = "{\"ok\":true,\"app\":\"Puente Gamepad Kiwo\",\"version\":\"1.9\",\"port\":" + PORT
+                String json = "{\"ok\":true,\"app\":\"Puente Gamepad Kiwo\",\"version\":\"1.10\",\"port\":" + PORT
                         + ",\"ip\":\"" + BridgeState.localIp + "\""
                         + ",\"adbConnected\":" + adb.isConnected()
                         + ",\"adbShellReady\":" + adb.isShellReady()
